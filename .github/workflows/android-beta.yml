@@ -108,6 +108,13 @@ jobs:
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/25.2.9519653
           CMAKE: ${{ github.workspace }}/vendor/cmake/bin/cmake
 
+      - name: Create android/local.properties
+        run: |
+          cat > android/local.properties <<EOF2
+          sdk.dir=/usr/local/lib/android/sdk
+          ndk.dir=/usr/local/lib/android/sdk/ndk/25.2.9519653
+          EOF2
+
       - name: Build release APK
         run: gradle -p android assembleRelease
         env:
