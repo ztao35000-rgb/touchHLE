@@ -115,6 +115,12 @@ jobs:
           ndk.dir=/usr/local/lib/android/sdk/ndk/25.2.9519653
           EOF2
 
+      # rust-sdl2's build script copies SDL2 libraries into
+      # target/<triple>/release/deps, but a clean build has not created that
+      # directory yet when sdl2-sys's build script runs.
+      - name: Pre-create cargo deps directory
+        run: mkdir -p target/aarch64-linux-android/release/deps
+
       - name: Build release APK
         run: gradle -p android assembleRelease
         env:
