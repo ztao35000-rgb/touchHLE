@@ -17,9 +17,18 @@ use std::time::Duration;
 use crate::environment::{MutexId, ThreadBlock, ThreadId};
 use crate::libc::time::timespec;
 
+/// Apple's implementation is a 4-byte magic number followed by 4 bytes of
+/// opaque data (on 32-bit). We only have to match the size theirs has.
 #[repr(C, packed)]
-pub struct pthread_condattr_t {}
+pub struct pthread_condattr_t {
+    /// Magic number (must be [MAGIC_CONDATTR])
+    magic: u32,
+    _unused: u32,
+}
 unsafe impl SafeRead for pthread_condattr_t {}
+
+/// Arbitrarily-chosen magic number for `pthread_condattr_t` (not Apple's).
+const MAGIC_CONDATTR: u32 = u32::from_be_bytes(*b"CNDA");
 
 /// Arbitrarily-chosen magic number for `pthread_cond_t` (not Apple's).
 const MAGIC_COND: u32 = u32::from_be_bytes(*b"COND");
@@ -61,7 +70,9 @@ pub fn pthread_cond_init(
     cond: MutPtr<pthread_cond_t>,
     attr: ConstPtr<pthread_condattr_t>,
 ) -> i32 {
-    assert!(attr.is_null());
+    // The only attribute we could be asked for is process-shared, which is
+    // meaningless here, so a non-null attr is accepted and ignored.
+    let _ = attr;
     let opaque = pthread_cond_t {
         magic: MAGIC_COND,
         _unused: [0; 6],
@@ -261,7 +272,43 @@ pub fn pthread_cond_destroy(env: &mut Environment, cond: MutPtr<pthread_cond_t>)
     0 // success
 }
 
+fn pthread_condattr_init(env: &mut Environment, attr: MutPtr<pthread_condattr_t>) -> i32 {
+    env.mem.write(
+        attr,
+        pthread_condattr_t {
+            magic: MAGIC_CONDATTR,
+            _unused: 0,
+        },
+    );
+    0 // success
+}
+
+fn pthread_condattr_destroy(env: &mut Environment, attr: MutPtr<pthread_condattr_t>) -> i32 {
+    env.mem.write(
+        attr,
+        pthread_condattr_t {
+            magic: 0,
+            _unused: 0,
+        },
+    );
+    0 // success
+}
+
+fn pthread_condattr_setpshared(
+    _env: &mut Environment,
+    _attr: MutPtr<pthread_condattr_t>,
+    pshared: i32,
+) -> i32 {
+    // Process-shared condition variables are meaningless in this environment.
+    // PTHREAD_PROCESS_PRIVATE is 2 on Apple platforms.
+    log_dbg!("pthread_condattr_setpshared({:?}) ignored", pshared);
+    0 // success
+}
+
 pub const FUNCTIONS: FunctionExports = &[
+    export_c_func!(pthread_condattr_init(_)),
+    export_c_func!(pthread_condattr_destroy(_)),
+    export_c_func!(pthread_condattr_setpshared(_, _)),
     export_c_func!(pthread_cond_init(_, _)),
     export_c_func!(pthread_cond_wait(_, _)),
     export_c_func!(pthread_cond_timedwait(_, _, _)),
