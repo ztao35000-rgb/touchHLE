@@ -1427,6 +1427,22 @@ fn glGenerateMipmap(env: &mut Environment, target: GLenum) {
     glGenerateMipmapOES(env, target)
 }
 
+// EXT_discard_framebuffer (advertised in the extension string)
+// This is only a hint that the contents of the given attachments are no longer
+// needed, so ignoring it is always correct.
+fn glDiscardFramebufferEXT(
+    _env: &mut Environment,
+    target: GLenum,
+    num_attachments: GLsizei,
+    _attachments: ConstPtr<GLenum>,
+) {
+    log_dbg!(
+        "glDiscardFramebufferEXT({:#x}, {}, ...) ignored",
+        target,
+        num_attachments
+    );
+}
+
 fn glGetBufferParameteriv(
     env: &mut Environment,
     target: GLenum,
@@ -1726,6 +1742,8 @@ pub const FUNCTIONS: FunctionExports = &[
     export_c_func!(glDeleteFramebuffers(_, _)),
     export_c_func!(glDeleteRenderbuffers(_, _)),
     export_c_func!(glGenerateMipmap(_)),
+    // EXT_discard_framebuffer
+    export_c_func!(glDiscardFramebufferEXT(_, _, _)),
     export_c_func!(glGetBufferParameteriv(_, _, _)),
     export_c_func!(glMapBufferOES(_, _)),
     export_c_func!(glUnmapBufferOES(_)),
