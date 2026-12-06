@@ -22,7 +22,10 @@ use crate::frameworks::uikit::ui_device::{
     UIDeviceOrientationLandscapeLeft, UIDeviceOrientationLandscapeRight,
     UIDeviceOrientationPortraitUpsideDown,
 };
-use crate::objc::{id, msg, msg_class, msg_super, nil, objc_classes, ClassExports};
+use crate::objc::{
+    id, msg, msg_class, msg_super, nil, objc_classes, release, retain, ClassExports,
+};
+use std::collections::HashMap;
 
 #[derive(Default)]
 pub struct State {
@@ -33,6 +36,9 @@ pub struct State {
     /// The most recent window which received `makeKeyAndVisible` message.
     /// Non-retaining!
     pub key_window: Option<id>,
+    /// Root view controller of each window, if one has been set with
+    /// `setRootViewController:`. The view controllers are retained by this map.
+    pub root_view_controllers: HashMap<id, id>,
 }
 
 pub const CLASSES: ClassExports = objc_classes! {
@@ -81,6 +87,16 @@ pub const CLASSES: ClassExports = objc_classes! {
 }
 
 - (())dealloc {
+    if let Some(root_vc) = env
+        .framework_state
+        .uikit
+        .ui_view
+        .ui_window
+        .root_view_controllers
+        .remove(&this)
+    {
+        release(env, root_vc);
+    }
     if let Some(key_window) = env.framework_state.uikit.ui_view.ui_window.key_window {
         if key_window == this {
             env.framework_state.uikit.ui_view.ui_window.key_window = None;
@@ -128,6 +144,68 @@ pub const CLASSES: ClassExports = objc_classes! {
 
     // TODO: post UIWindowDidBecomeVisibleNotification
     () = msg![env; this setHidden:false];
+}
+
+// rootViewController was introduced in iOS 4.0. Setting it mounts the view
+// controller's view in the window, like adding it with addSubview: does.
+- (id)rootViewController {
+    env.framework_state
+        .uikit
+        .ui_view
+        .ui_window
+        .root_view_controllers
+        .get(&this)
+        .copied()
+        .unwrap_or(nil)
+}
+- (())setRootViewController:(id)new_vc { // UIViewController*
+    let old_vc = env
+        .framework_state
+        .uikit
+        .ui_view
+        .ui_window
+        .root_view_controllers
+        .get(&this)
+        .copied()
+        .unwrap_or(nil);
+    log_dbg!(
+        "[(UIWindow*){:?} setRootViewController:{:?}] (old: {:?})",
+        this,
+        new_vc,
+        old_vc
+    );
+    if old_vc == new_vc {
+        return;
+    }
+
+    retain(env, new_vc);
+    if new_vc == nil {
+        env.framework_state
+            .uikit
+            .ui_view
+            .ui_window
+            .root_view_controllers
+            .remove(&this);
+    } else {
+        env.framework_state
+            .uikit
+            .ui_view
+            .ui_window
+            .root_view_controllers
+            .insert(this, new_vc);
+    }
+
+    if old_vc != nil {
+        let old_view: id = msg![env; old_vc view];
+        if old_view != nil {
+            () = msg![env; old_view removeFromSuperview];
+        }
+    }
+    if new_vc != nil {
+        let new_view: id = msg![env; new_vc view];
+        () = msg![env; this addSubview:new_view];
+    }
+    release(env, old_vc);
 }
 
 // We only model the single main screen
