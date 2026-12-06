@@ -39,11 +39,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK 25.2
-        run: sdkmanager "ndk;25.2.9519653"
+      # GitHub's Ubuntu runner already has Android command-line tools.
+      # Do not use setup-android here: its default "tools" package is obsolete
+      # and causes sdkmanager to fail with "Failed to find package 'tools'".
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "ndk;25.2.9519653"
 
       - name: Install build utilities
         run: |
