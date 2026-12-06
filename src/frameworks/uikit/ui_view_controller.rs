@@ -191,6 +191,13 @@ pub const CLASSES: ClassExports = objc_classes! {
     todo_objc_setter!(this, style);
 }
 
+- (())presentModalViewController:(id)modal_view_controller // UIViewController*
+                       animated:(bool)animated {
+    // TODO: actually show the modal view controller. For now this is only
+    // logged, so that apps that present one (e.g. system dialogs) can continue.
+    log!("TODO: [(UIViewController*){:?} presentModalViewController:{:?} animated:{}]", this, modal_view_controller, animated);
+}
+
 - (())dismissModalViewControllerAnimated:(bool)animated {
     log!("TODO: [(UIViewController*){:?} dismissModalViewControllerAnimated:{}]", this, animated); // TODO
 }
