@@ -92,6 +92,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+          # SDL ships a vendored wrapper JAR that is not in Gradle's
+          # published checksum allowlist. This workflow invokes the pinned
+          # Gradle distribution directly, not that vendored wrapper.
+          validate-wrappers: false
 
       - name: Check formatting
         run: dev-scripts/format.sh --check
